@@ -1,0 +1,6 @@
+﻿biopython
+dnachisel
+primer3-py
+matplotlib
+fastmcp
+ollama
