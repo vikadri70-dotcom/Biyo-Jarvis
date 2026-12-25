@@ -14,12 +14,48 @@ ssl._create_default_https_context = ssl._create_unverified_context
 Entrez.email = "biyojarvis@ornek.com"
 
 
-def ncbi_protein_cek(accession_id: str):
-    handle = Entrez.efetch(db="protein", id=accession_id.strip(), rettype="gb", retmode="text")
-    kayit = SeqIO.read(handle, "genbank")
-    handle.close()
-    tur = kayit.annotations.get("organism", "Bilinmeyen Tur")
-    return kayit.id, kayit.description, tur, str(kayit.seq).upper()
+def _uniprot_protein_cek(uniprot_kodu: str):
+    """UniProt REST API uzerinden FASTA ceker ve (kod, ad, tur, seq) dondurur."""
+    import re
+    import urllib.request
+
+    temiz_kod = uniprot_kodu.strip().split(".")[0]
+    url = f"https://rest.uniprot.org/uniprotkb/{temiz_kod}.fasta"
+    req = urllib.request.Request(url, headers={"User-Agent": "Biyo-Jarvis/5.0"})
+    with urllib.request.urlopen(req, timeout=20) as yanit:
+        metin = yanit.read().decode("utf-8")
+
+    satirlar = [s.strip() for s in metin.splitlines() if s.strip()]
+    if not satirlar or not satirlar[0].startswith(">"):
+        raise ValueError(f"UniProt verisi alinamadi: {uniprot_kodu}")
+
+    baslik = satirlar[0]
+    seq = "".join(satirlar[1:]).upper()
+
+    tur_eslesme = re.search(r"OS=(.+?)(?:\s+OX=|\s+GN=|\s+PE=|\s+SV=|$)", baslik)
+    tur = tur_eslesme.group(1).strip() if tur_eslesme else "Bilinmeyen Organizma (UniProt)"
+
+    parcalar = baslik.split(" ", 1)
+    ad = re.split(r"\s+OS=", parcalar[1])[0].strip() if len(parcalar) > 1 else temiz_kod
+
+    return temiz_kod, ad, tur, seq
+
+
+def ncbi_protein_cek(ncbi_kodu: str):
+    """Once NCBI'dan, bulunamazsa otomatik olarak UniProt'tan protein ceker."""
+    try:
+        with Entrez.efetch(db="protein", id=ncbi_kodu, rettype="gp", retmode="text") as handle:
+            kayit = SeqIO.read(handle, "genbank")
+        kod = kayit.id
+        ad = kayit.description
+        tur = kayit.annotations.get("organism", "Bilinmiyor")
+        seq = str(kayit.seq).upper()
+        return kod, ad, tur, seq
+    except Exception as ncbi_hata:
+        try:
+            return _uniprot_protein_cek(ncbi_kodu)
+        except Exception:
+            raise ncbi_hata
 
 
 def ncbi_cds_cek(accession_id: str):
