@@ -1,6 +1,9 @@
-﻿biopython
+biopython
 dnachisel
 primer3-py
 matplotlib
 fastmcp
 ollama
+fastapi
+uvicorn
+edge-tts

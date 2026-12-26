@@ -6,3 +6,6 @@ ciktilar/
 .DS_Store
 
 .env
+
+# Yerel SQLite sohbet hafizasi
+*.db

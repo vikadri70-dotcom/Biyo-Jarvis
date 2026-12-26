@@ -23,6 +23,7 @@ from cekirdek.ncbi_ve_protein import (
 from cekirdek.dna_tasarim import dna_optimize_et, restriksiyon_tara, primer_tasarla_pro
 from cekirdek.crispr_ve_yapi import crispr_grna_tasarla, alphafold_3d_cek
 from cekirdek.mutasyon_ve_klonlama import nokta_mutasyonu_uygula, klonlama_kaseti_olustur
+from cekirdek.veri_ve_ag import uniprot_ara, string_etkilesim_agi_getir
 from rapor.html_rapor import html_rapor_olustur, filogenetik_rapor_olustur
 
 CIKTI_KLASORU = os.path.join(PROJE_KOKU, "ciktilar")
@@ -226,6 +227,22 @@ def tam_rapor_calistir(
             "hizalama_benzerlik": round(hizalama["benzerlik"], 2) if hizalama else None,
             "optimize_gc": round(dna_rapor["opt_gc"], 2) if dna_rapor else None,
         }
+
+
+
+
+@mcp.tool()
+def uniprot_canli_ara(sorgu: str, organizma: str = "insan", adet: int = 3) -> dict:
+    """Gen veya protein adini (orn. BRCA1, TP53, SALL4, Dsup) UniProtKB uzerinde canli arar ve en uygun Accession kodunu dondurur."""
+    with contextlib.redirect_stdout(sys.stderr):
+        return uniprot_ara(sorgu, organizma, adet)
+
+
+@mcp.tool()
+def string_etkilesim_agi(protein_veya_gen: str, organizma: str = "insan", partner_sayisi: int = 10) -> dict:
+    """STRING-db uzerinden protein-protein etkilesim agini (PPI) ceker, en guclu partnerleri ve yuksek cozunurluklu PNG ag grafigini uretir."""
+    with contextlib.redirect_stdout(sys.stderr):
+        return string_etkilesim_agi_getir(protein_veya_gen, organizma, partner_sayisi, CIKTI_KLASORU)
 
 
 if __name__ == "__main__":

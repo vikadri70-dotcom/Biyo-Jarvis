@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Biyo-Jarvis v6.1 | Sentetik Biyoloji Kokpiti</title>
+  <title>Biyo-Jarvis v6.5 | Sentetik Biyoloji Kokpiti</title>
   <style>
     :root {
       --bg: #050a14;
@@ -205,7 +205,7 @@
 </head>
 <body>
   <header>
-    <div class="brand">BIYO-JARVIS <span>v6.1 // 9 MCP ARACI + NORAL SES</span></div>
+    <div class="brand">BIYO-JARVIS <span>v6.5 // 11 MCP ARACI + NORAL SES</span></div>
     <div class="status"><div class="dot"></div> YEREL MOTOR AKTIF</div>
   </header>
   <main>
@@ -288,11 +288,11 @@
       </div>
 
       <div class="chat-log" id="chatLog">
-        <div class="msg ai">Biyo-Jarvis v6.1 hazır dostum. Nöral Türkçe ses motoru ve 9 laboratuvar aracının tamamı aktif.</div>
+        <div class="msg ai">Biyo-Jarvis v6.5 hazır dostum. Nöral Türkçe ses motoru ve 11 laboratuvar aracının tamamı aktif.</div>
       </div>
       <div class="chat-input">
         <input id="chatInput" placeholder="Biyo-Jarvis'e sor..." onkeydown="if(event.key==='Enter') mesajGonder()" />
-        <button class="primary" onclick="mesajGonder()">Gönder</button>
+        <button class="primary" onclick="mesajGonder()">Gönder</button><button type="button" onclick="hafizaSifirlaV65()" title="Kalici hafizayi sifirla" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;padding:0 10px;border-radius:8px;cursor:pointer;margin-left:4px;">&#129529;</button>
       </div>
     </section>
 
@@ -477,5 +477,50 @@ async function hafizaSifirla() {
 }
 
 </script>
+
+<script id="biyoJarvisV65Init">
+(function() {
+  window.hafizaSifirlaV65 = async function() {
+    try {
+      await fetch('/api/sohbet_sifirla', { method: 'POST' });
+      const kutu = document.getElementById('sohbet') || document.getElementById('chat') || document.querySelector('.sohbet-alani') || document.querySelector('.messages');
+      if (kutu) kutu.innerHTML = '';
+      if (typeof mesajEkle === 'function') mesajEkle('Kalici sohbet hafizasi sifirlandi dostum. Yeni bir gorev icin hazirim.', 'bot');
+    } catch (e) { console.error(e); }
+  };
+
+  // Ajan yeni grafik/ag/3D urettiginde sag sahneyi otomatik yenile
+  const _eskiFetch = window.fetch;
+  window.fetch = async function(...args) {
+    const resp = await _eskiFetch.apply(this, args);
+    try {
+      const url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
+      if (url.includes('/api/sohbet') && !url.includes('sifirla') && !url.includes('gecmisi')) {
+        const klon = resp.clone();
+        klon.json().then(d => {
+          if (d && d.gorsel_guncelle && typeof dosyalariYukle === 'function') {
+            setTimeout(() => dosyalariYukle(), 300);
+          }
+        }).catch(() => {});
+      }
+    } catch (e) {}
+    return resp;
+  };
+
+  // Sayfa acildiginda SQLite sohbet gecmisini yukle
+  window.addEventListener('DOMContentLoaded', async () => {
+    try {
+      const r = await fetch('/api/sohbet_gecmisi');
+      const d = await r.json();
+      if (d && Array.isArray(d.mesajlar) && d.mesajlar.length > 0 && typeof mesajEkle === 'function') {
+        for (const m of d.mesajlar.slice(-12)) {
+          mesajEkle(m.content, m.role === 'user' ? 'user' : 'bot');
+        }
+      }
+    } catch (e) { console.error(e); }
+  });
+})();
+</script>
+
 </body>
 </html>
