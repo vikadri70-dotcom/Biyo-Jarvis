@@ -4,3 +4,5 @@ __pycache__/
 ciktilar/
 *.log
 .DS_Store
+
+.env

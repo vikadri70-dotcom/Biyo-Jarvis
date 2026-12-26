@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Biyo-Jarvis v6.1 | Sentetik Biyoloji Kokpiti</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --panel: #0b1426;
+      --border: #173054;
+      --cyan: #00f0ff;
+      --emerald: #00ff9d;
+      --text: #e2eeff;
+      --muted: #7c97ba;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", system-ui, sans-serif; }
+    body {
+      background: radial-gradient(circle at top right, #0d1f3c 0%, var(--bg) 60%);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      height: 52px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(5, 10, 20, 0.9);
+    }
+    .brand { font-weight: 700; letter-spacing: 2px; color: var(--cyan); font-size: 15px; }
+    .brand span { color: var(--emerald); font-size: 12px; margin-left: 8px; }
+    .status { font-size: 12px; color: var(--emerald); display: flex; align-items: center; gap: 8px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 10px var(--emerald); }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 440px 1fr;
+      gap: 14px;
+      padding: 14px;
+      min-height: 0;
+    }
+    .panel {
+      background: rgba(11, 20, 38, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .core-box {
+      padding: 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .orb {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      position: relative;
+      flex-shrink: 0;
+      background: radial-gradient(circle, rgba(0,240,255,0.45), rgba(0,255,157,0.08) 65%, transparent 72%);
+      box-shadow: 0 0 26px rgba(0, 240, 255, 0.35), inset 0 0 16px rgba(0, 240, 255, 0.5);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .orb::before, .orb::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      border: 2px dashed rgba(0, 240, 255, 0.6);
+    }
+    .orb::before { inset: -6px; animation: spin 12s linear infinite; }
+    .orb::after { inset: 8px; border-color: rgba(0, 255, 157, 0.7); animation: spin 7s linear infinite reverse; }
+    .orb.active {
+      transform: scale(1.08);
+      box-shadow: 0 0 42px rgba(0, 255, 157, 0.8), inset 0 0 25px rgba(0, 255, 157, 0.8);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .core-controls { flex: 1; }
+    .core-state { font-size: 11px; color: var(--cyan); letter-spacing: 1px; margin-bottom: 6px; }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    button, select {
+      background: #102443;
+      color: var(--text);
+      border: 1px solid #244b7c;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: 0.2s;
+      outline: none;
+    }
+    button:hover, select:hover { border-color: var(--cyan); color: var(--cyan); }
+    button.primary { background: linear-gradient(135deg, #0099cc, #00c49a); color: #02101a; font-weight: 700; border: none; }
+    button.primary:hover { filter: brightness(1.12); color: #02101a; }
+
+    /* SEKMELI ARACLAR */
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: rgba(6, 13, 28, 0.9);
+    }
+    .tab {
+      flex: 1;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 9px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid transparent;
+    }
+    .tab.active { color: var(--cyan); border-bottom-color: var(--cyan); background: rgba(0,240,255,0.06); }
+    .tab-pane {
+      display: none;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      flex-direction: column;
+      gap: 7px;
+      background: rgba(7, 14, 28, 0.65);
+    }
+    .tab-pane.active { display: flex; }
+    .tool-row { display: flex; gap: 6px; }
+    input {
+      flex: 1;
+      min-width: 0;
+      background: #060d1c;
+      border: 1px solid #1c3861;
+      color: var(--text);
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      outline: none;
+    }
+    input:focus { border-color: var(--cyan); }
+
+    .chat-log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg { padding: 9px 11px; border-radius: 10px; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; }
+    .msg.user { background: #132c52; align-self: flex-end; max-width: 88%; border: 1px solid #26508a; }
+    .msg.ai { background: #09172d; align-self: flex-start; max-width: 94%; border: 1px solid #163358; }
+    .chat-input { padding: 10px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+
+    .stage-head {
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--cyan);
+    }
+    .stage-body {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      min-height: 0;
+      overflow: auto;
+      background: #040811;
+    }
+    .stage-body img { max-width: 100%; max-height: 100%; border-radius: 10px; border: 1px solid var(--border); }
+    .stage-body iframe { width: 100%; height: 100%; border: 1px solid var(--border); border-radius: 10px; background: #000; }
+    .stage-body pre {
+      width: 100%; height: 100%; overflow: auto;
+      background: #081224; padding: 14px; border-radius: 10px;
+      border: 1px solid var(--border); color: var(--emerald); font-size: 12.5px;
+    }
+    .gallery {
+      border-top: 1px solid var(--border);
+      padding: 9px 14px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      background: rgba(7, 14, 28, 0.85);
+    }
+    .chip {
+      white-space: nowrap;
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #0f213d;
+      border: 1px solid #214575;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--emerald); color: var(--emerald); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">BIYO-JARVIS <span>v6.1 // 9 MCP ARACI + NORAL SES</span></div>
+    <div class="status"><div class="dot"></div> YEREL MOTOR AKTIF</div>
+  </header>
+  <main>
+    <section class="panel">
+      <div class="core-box">
+        <div class="orb" id="orb"></div>
+        <div class="core-controls">
+          <div class="core-state" id="coreState">SISTEM HAZIR</div>
+          <div class="btn-row">
+            <button class="primary" onclick="sesliDinle()">🎤 Konuş</button>
+            <select id="sesMod">
+              <option value="jarvis">Jarvis (TR Tok)</option>
+              <option value="emel">Emel (TR Doğal)</option>
+              <option value="en_jarvis">Jarvis (UK)</option>
+            </select>
+            <button id="ttsBtn" onclick="sesAcKapa()">🔊</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" onclick="sekmeAc('t1', this)">Protein & 3D</button>
+        <button class="tab" onclick="sekmeAc('t2', this)">DNA & CRISPR</button>
+        <button class="tab" onclick="sekmeAc('t3', this)">Ağaç & Rapor</button>
+      </div>
+
+      <!-- SEKME 1: PROTEIN & 3D -->
+      <div id="t1" class="tab-pane active">
+        <div class="tool-row">
+          <input id="h1" value="A0A3G1HU35" placeholder="Kod 1" />
+          <input id="h2" value="Q9UJQ4" placeholder="Kod 2" />
+          <button class="primary" onclick="hizalaCalistir()">Hizala</button>
+        </div>
+        <div class="tool-row">
+          <input id="tekKod" value="Q9UJQ4" placeholder="Protein / UniProt Kodu" />
+          <button onclick="proteinAnaliz()">Analiz</button>
+          <button class="primary" onclick="alphafoldAc()">3D Yapı</button>
+        </div>
+        <div class="tool-row">
+          <input id="mutKod" value="P0DOW4.1" placeholder="NCBI/UniProt Kodu" />
+          <input id="mutListe" value="A10V, K25R" placeholder="Mutasyonlar (A10V, K25R)" />
+          <button onclick="mutasyonCalistir()">Mutasyon</button>
+        </div>
+      </div>
+
+      <!-- SEKME 2: DNA & CRISPR & KASET -->
+      <div id="t2" class="tab-pane">
+        <div class="tool-row">
+          <input id="cdsKod" value="LC050827.1" placeholder="NCBI CDS Kodu" />
+          <select id="hedefOrg">
+            <option value="h_sapiens">İnsan (h_sapiens)</option>
+            <option value="e_coli">E. coli (e_coli)</option>
+          </select>
+        </div>
+        <div class="tool-row">
+          <input id="dnaProje" value="Dsup_Tasarim" placeholder="Proje Adı" />
+          <button onclick="dnaCalistir()">DNA+Primer</button>
+          <button class="primary" onclick="kasetCalistir()">Klonlama Kaseti</button>
+        </div>
+        <div class="tool-row">
+          <button style="width:100%" onclick="crisprCalistir()">✂️ CRISPR-Cas9 gRNA Hedeflerini Tara</button>
+        </div>
+      </div>
+
+      <!-- SEKME 3: FILOGENI & TAM RAPOR -->
+      <div id="t3" class="tab-pane">
+        <div class="tool-row">
+          <input id="filoKodlar" value="AMO27486.1, AAH66915.1, P0DOW4.1" placeholder="Virgülle ayrılmış kodlar" />
+          <button onclick="filogeniCalistir()">Ağaç Çiz</button>
+        </div>
+        <div class="tool-row">
+          <input id="raporAd" value="Aksolotl_Vaka" placeholder="Rapor Adı" />
+          <input id="raporP1" value="A0A3G1HU35" placeholder="Protein 1" />
+          <input id="raporP2" value="Q9UJQ4" placeholder="Protein 2" />
+        </div>
+        <div class="tool-row">
+          <input id="raporCds" value="" placeholder="Opsiyonel CDS Kodu" />
+          <button class="primary" onclick="tamRaporCalistir()">📑 Tam HTML Raporu Üret</button>
+        </div>
+      </div>
+
+      <div class="chat-log" id="chatLog">
+        <div class="msg ai">Biyo-Jarvis v6.1 hazır dostum. Nöral Türkçe ses motoru ve 9 laboratuvar aracının tamamı aktif.</div>
+      </div>
+      <div class="chat-input">
+        <input id="chatInput" placeholder="Biyo-Jarvis'e sor..." onkeydown="if(event.key==='Enter') mesajGonder()" />
+        <button class="primary" onclick="mesajGonder()">Gönder</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="stage-head">
+        <span id="stageTitle">CANLI LABORATUVAR SAHNESİ</span>
+        <button onclick="galeriYukle()">↻ Dosyaları Yenile</button>
+      </div>
+      <div class="stage-body" id="stageBody">
+        <div style="color:#7c97ba; text-align:center;">
+          Aşağıdaki galeriden bir çıktı seçin veya soldaki sekmelerden yeni analiz başlatın.
+        </div>
+      </div>
+      <div class="gallery" id="gallery"></div>
+    </section>
+  </main>
+
+  <script>
+    let sesAcik = true;
+    let aktifSes = null;
+    const orb = document.getElementById("orb");
+    const coreState = document.getElementById("coreState");
+    const chatLog = document.getElementById("chatLog");
+    const stageBody = document.getElementById("stageBody");
+    const stageTitle = document.getElementById("stageTitle");
+
+    function sekmeAc(id, btn) {
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+      btn.classList.add("active");
+    }
+    function durumAyarla(metin, aktif = false) {
+      coreState.textContent = metin;
+      orb.classList.toggle("active", aktif);
+    }
+    function mesajEkle(metin, kim = "ai") {
+      const div = document.createElement("div");
+      div.className = "msg " + kim;
+      div.textContent = metin;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+    async function konus(metin) {
+      if (!sesAcik) return;
+      if (aktifSes) { aktifSes.pause(); aktifSes = null; }
+      const mod = document.getElementById("sesMod").value;
+      durumAyarla("SES HAZIRLANIYOR...", true);
+      try {
+        const r = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ metin, mod })
+        });
+        if (!r.ok) throw new Error("TTS hatası");
+        const blob = await r.blob();
+        const url = URL.createObjectURL(blob);
+        aktifSes = new Audio(url);
+        aktifSes.onplay = () => durumAyarla("KONUŞUYOR...", true);
+        aktifSes.onended = () => { durumAyarla("SISTEM HAZIR", false); URL.revokeObjectURL(url); };
+        aktifSes.play();
+      } catch (e) {
+        durumAyarla("SISTEM HAZIR", false);
+      }
+    }
+    function sesAcKapa() {
+      sesAcik = !sesAcik;
+      if (!sesAcik && aktifSes) aktifSes.pause();
+      document.getElementById("ttsBtn").textContent = sesAcik ? "🔊" : "🔇";
+    }
+    function sesliDinle() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { alert("Sesli komut için Chrome veya Edge kullanın."); return; }
+      const rec = new SR();
+      rec.lang = "tr-TR";
+      durumAyarla("DİNLİYOR...", true);
+      rec.onresult = (e) => {
+        document.getElementById("chatInput").value = e.results[0][0].transcript;
+        mesajGonder();
+      };
+      rec.onerror = () => durumAyarla("SISTEM HAZIR", false);
+      rec.onend = () => { if (coreState.textContent === "DİNLİYOR...") durumAyarla("SISTEM HAZIR", false); };
+      rec.start();
+    }
+    async function mesajGonder() {
+      const inp = document.getElementById("chatInput");
+      const mesaj = inp.value.trim();
+      if (!mesaj) return;
+      inp.value = "";
+      mesajEkle(mesaj, "user");
+      durumAyarla("DÜŞÜNÜYOR...", true);
+      const r = await fetch("/api/sohbet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mesaj })
+      });
+      const d = await r.json();
+      durumAyarla("SISTEM HAZIR", false);
+      if (d.durum === "ok") {
+        mesajEkle(d.yanit, "ai");
+        konus(d.yanit);
+      } else {
+        mesajEkle("Hata: " + d.mesaj, "ai");
+      }
+    }
+    function sahnedeGoster(url, tur, ad) {
+      stageTitle.textContent = ad;
+      if (tur === "png") stageBody.innerHTML = `<img src="${url}?t=${Date.now()}" alt="${ad}" />`;
+      else if (tur === "html") stageBody.innerHTML = `<iframe src="${url}?t=${Date.now()}"></iframe>`;
+    }
+    function jsonGoster(baslik, veri) {
+      stageTitle.textContent = baslik;
+      stageBody.innerHTML = `<pre>${JSON.stringify(veri, null, 2)}</pre>`;
+    }
+    async function galeriYukle() {
+      const r = await fetch("/api/dosyalar");
+      const liste = await r.json();
+      const gal = document.getElementById("gallery");
+      gal.innerHTML = "";
+      liste.forEach((f) => {
+        const b = document.createElement("button");
+        b.className = "chip";
+        b.textContent = (f.tur === "html" ? "🧬 " : "📊 ") + f.ad;
+        b.onclick = () => sahnedeGoster(f.url, f.tur, f.ad);
+        gal.appendChild(b);
+      });
+      if (liste.length > 0 && stageTitle.textContent === "CANLI LABORATUVAR SAHNESİ") {
+        sahnedeGoster(liste[0].url, liste[0].tur, liste[0].ad);
+      }
+    }
+    async function aracCagir(url, body, baslik, sesliOzet) {
+      durumAyarla(baslik + "...", true);
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const d = await r.json();
+      durumAyarla("SISTEM HAZIR", false);
+      if (d.durum !== "ok") { mesajEkle("Hata: " + d.mesaj, "ai"); return null; }
+      await galeriYukle();
+      jsonGoster(baslik, d.sonuc);
+      const metin = JSON.stringify(d.sonuc);
+      const htmlEs = metin.match(/[a-zA-Z0-9_\-]+\.html/);
+      const pngEs = metin.match(/[a-zA-Z0-9_\-]+\.png/);
+      if (htmlEs) sahnedeGoster("/ciktilar/" + htmlEs[0], "html", htmlEs[0]);
+      else if (pngEs) sahnedeGoster("/ciktilar/" + pngEs[0], "png", pngEs[0]);
+      if (sesliOzet) { mesajEkle(sesliOzet(d.sonuc), "ai"); konus(sesliOzet(d.sonuc)); }
+      return d.sonuc;
+    }
+
+    const hizalaCalistir = () => aracCagir("/api/hizala", {
+      kod1: document.getElementById("h1").value,
+      kod2: document.getElementById("h2").value,
+      etiket: `${document.getElementById("h1").value}_vs_${document.getElementById("h2").value}`
+    }, "İKİLİ HİZALAMA", s => `Hizalama tamamlandı. Benzerlik oranı yüzde ${Number(s.benzerlik).toFixed(1)}.`);
+
+    const proteinAnaliz = () => aracCagir("/api/protein", { kod: document.getElementById("tekKod").value }, "PROTEİN ANALİZİ", () => "Fizikokimyasal protein analizi tamamlandı.");
+    const alphafoldAc = () => aracCagir("/api/alphafold", { kod: document.getElementById("tekKod").value }, "ALPHAFOLD 3D", () => "Üç boyutlu AlphaFold yapısı sahneye yüklendi.");
+    const mutasyonCalistir = () => aracCagir("/api/mutasyon", { kod: document.getElementById("mutKod").value, mutasyonlar: document.getElementById("mutListe").value }, "NOKTA MUTASYONU", () => "Nokta mutasyonu simülasyonu tamamlandı.");
+    const dnaCalistir = () => aracCagir("/api/dna", { cds_kodu: document.getElementById("cdsKod").value, hedef_organizma: document.getElementById("hedefOrg").value, proje_adi: document.getElementById("dnaProje").value }, "DNA & PRİMER", () => "Kodon optimizasyonu ve primer tasarımı hazır.");
+    const kasetCalistir = () => aracCagir("/api/kaset", { cds_kodu: document.getElementById("cdsKod").value, hedef_organizma: document.getElementById("hedefOrg").value, proje_adi: document.getElementById("dnaProje").value, his_tag_ekle: true }, "KLONLAMA KASETİ", () => "Klonlama kaseti başarıyla tasarlandı.");
+    const crisprCalistir = () => aracCagir("/api/crispr", { cds_kodu: document.getElementById("cdsKod").value, en_iyi_adet: 5 }, "CRISPR gRNA", () => "En yüksek skorlu CRISPR hedef dizileri listelendi.");
+    const filogeniCalistir = () => aracCagir("/api/filogeni", { kodlar: document.getElementById("filoKodlar").value, proje_adi: "Kokpit_Filogeni" }, "FİLOGENETİK AĞAÇ", () => "Filogenetik ağaç oluşturuldu.");
+    const tamRaporCalistir = () => aracCagir("/api/tam_rapor", {
+      proje_adi: document.getElementById("raporAd").value,
+      protein1_kodu: document.getElementById("raporP1").value,
+      protein2_kodu: document.getElementById("raporP2").value,
+      cds_kodu: document.getElementById("raporCds").value,
+      hedef_organizma: "h_sapiens"
+    }, "TAM HTML RAPOR", () => "Tam laboratuvar raporu hazırlandı ve sahneye açıldı.");
+
+    galeriYukle();
+  
+async function hafizaSifirla() {
+  try {
+    await fetch('/api/sohbet_sifirla', { method: 'POST' });
+    const kutu = document.getElementById('sohbet') || document.getElementById('chat') || document.querySelector('.sohbet-alani');
+    if (kutu) kutu.innerHTML = '';
+    if (typeof mesajEkle === 'function') mesajEkle('Sohbet haf?zas? s?f?rland? dostum. Yeni bir g?rev i?in haz?r?m.', 'bot');
+  } catch (e) { console.error(e); }
+}
+
+</script>
+</body>
+</html>
