@@ -22,6 +22,8 @@ from mcp_arac.sunucu import (
     tam_rapor_calistir,
     string_etkilesim_agi,
     uniprot_canli_ara,
+    pubmed_makale_ara,
+    sanal_agaroz_jel_simule_et,
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -30,7 +32,7 @@ ARAYUZ_DIR = os.path.join(BASE_DIR, "arayuz")
 os.makedirs(CIKTILAR_DIR, exist_ok=True)
 os.makedirs(ARAYUZ_DIR, exist_ok=True)
 
-app = FastAPI(title="Biyo-Jarvis v6.5 Kokpit")
+app = FastAPI(title="Biyo-Jarvis v7.0 Kokpit")
 app.mount("/ciktilar", StaticFiles(directory=CIKTILAR_DIR), name="ciktilar")
 
 
@@ -244,6 +246,18 @@ def api_tam_rapor(veri: TamRaporIstek):
         return {"durum": "ok", "sonuc": tam_rapor_calistir(veri.proje_adi.strip(), veri.protein1_kodu.strip(), veri.protein2_kodu.strip(), veri.cds_kodu.strip(), veri.hedef_organizma.strip())}
     except Exception as e:
         return JSONResponse(status_code=500, content={"durum": "hata", "mesaj": str(e)})
+
+
+class PubmedIstek(BaseModel):
+    sorgu: str
+    adet: int = 5
+    sirala: str = "alaka"
+
+
+class JelIstek(BaseModel):
+    cds_kodu: str
+    enzimler: str = ""
+    vektor_bp: int = 5400
 
 
 class UniprotIstek(BaseModel):
@@ -460,11 +474,70 @@ def _kodlari_cikar(mesaj: str):
     return kodlar, mutasyonlar, cds_aday, gen_sembolu
 
 
+
+_PUBMED_KOKLER = (
+    "pubmed", "europe", "pmc", "makale", "literatur", "yayin", "calisma",
+    "arastir", "ozet", "listele", "getir", "goster", "tara", "hakkin",
+    "ilgili", "uzerin", "atif", "guncel", "dostum", "lutfen", "simdi",
+    "bunun", "yapar", "misin", "musun", "neler", "nedir", "incele",
+)
+_PUBMED_KISA = {
+    "en", "cok", "alan", "yeni", "son", "ara", "bul", "bana", "bir",
+    "kac", "tane", "ve", "ile", "icin", "bu", "su", "o", "da", "de",
+}
+
+def _pubmed_sorgu_temizle(mesaj: str, baglam: dict) -> tuple[str, str]:
+    k = _tr_norm(mesaj)
+    sirala = "atif" if any(x in k for x in ["atif", "onemli", "populer", "temel"]) else (
+        "yeni" if any(x in k for x in ["yeni", "guncel", "son "]) else "alaka"
+    )
+    kelimeler = re.findall(r"[A-Za-z0-9._-]+", k)
+    temiz = []
+    for w in kelimeler:
+        if len(w) <= 1 or w in _PUBMED_KISA or any(w.startswith(kok) for kok in _PUBMED_KOKLER):
+            continue
+        if w.startswith("tardigra"):
+            w = "tardigrade"
+        elif w.startswith("aksolot"):
+            w = "axolotl"
+        elif w.startswith("insan"):
+            w = "human"
+        elif w.startswith("kanser"):
+            w = "cancer"
+        elif w.startswith("radyasyon"):
+            w = "radiation"
+        temiz.append(w)
+    sorgu = " ".join(temiz).strip()
+    if not sorgu:
+        sorgu = baglam.get("gen_adi") or baglam.get("protein") or ""
+    return sorgu, sirala
+
+def _jel_enzimlerini_cikar(mesaj: str) -> list[str] | None:
+    k = mesaj.lower()
+    bulunan = [e for e in _JEL_ENZIMLER if e.lower() in k]
+    return bulunan if bulunan else None
+
 def _ajan_arac_calistir(mesaj: str):
     kucuk = _tr_norm(mesaj)
     baglam = _baglam_oku()
     organizma = _organizma_tespit(mesaj)
     kodlar, mutasyonlar, cds_aday, gen_sembolu = _kodlari_cikar(mesaj)
+
+    # 0A. PubMed / Europe PMC canli makale tarama
+    if any(k in kucuk for k in ["pubmed", "makale", "literatur", "yayin", "atif"]):
+        sorgu, sirala = _pubmed_sorgu_temizle(mesaj, baglam)
+        if sorgu:
+            print(f"[AJAN] pubmed_makale_ara({sorgu}, sirala={sirala})")
+            return "pubmed_makale_ara", _fn(pubmed_makale_ara)(sorgu, 4, sirala), False
+
+    # 0B. Sanal agaroz jel & restriksiyon kesim haritasi
+    if any(k in kucuk for k in ["agaroz", "elektroforez", "sanal jel", "jel sim", "jelini", "jel ciz", "jel yap", "kesim harita", "restriksiyon harita"]):
+        hedef_cds = cds_aday or (kodlar[0] if kodlar else baglam["cds"])
+        if hedef_cds:
+            enzimler = _jel_enzimlerini_cikar(mesaj)
+            print(f"[AJAN] sanal_agaroz_jel_simule_et({hedef_cds}, enzimler={enzimler})")
+            _baglam_yaz("cds", hedef_cds)
+            return "sanal_agaroz_jel_simule_et", _fn(sanal_agaroz_jel_simule_et)(hedef_cds, enzimler, 5400), True
 
     # 1. Dogrudan UniProt arama istegi
     if any(k in kucuk for k in ["uniprot", "kodunu bul", "accession", "proteinini ara", "genini ara", "veritaban?nda ara", "veritabaninda ara"]):
@@ -552,6 +625,23 @@ def _ajan_arac_calistir(mesaj: str):
     return None, None, False
 
 
+@app.post("/api/pubmed")
+def api_pubmed(veri: PubmedIstek):
+    try:
+        return {"durum": "ok", "sonuc": _fn(pubmed_makale_ara)(veri.sorgu.strip(), veri.adet, veri.sirala)}
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"durum": "hata", "mesaj": str(e)})
+
+
+@app.post("/api/jel")
+def api_jel(veri: JelIstek):
+    try:
+        enz = [e.strip() for e in veri.enzimler.split(",") if e.strip()] if veri.enzimler.strip() else None
+        return {"durum": "ok", "sonuc": _fn(sanal_agaroz_jel_simule_et)(veri.cds_kodu.strip(), enz, veri.vektor_bp)}
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"durum": "hata", "mesaj": str(e)})
+
+
 @app.post("/api/uniprot")
 def api_uniprot(veri: UniprotIstek):
     try:
@@ -602,7 +692,7 @@ def api_sohbet(veri: SohbetIstek):
         arac_sonuc = {"hata": str(arac_hata)}
 
     sistem_icerik = (
-        "Sen Biyo-Jarvis v6.5'sin: sentetik biyoloji ve hesaplamali biyoloji odakli yerel yapay zeka laboratuvar ortagisin. "
+        "Sen Biyo-Jarvis v7.0'sin: sentetik biyoloji ve hesaplamali biyoloji odakli yerel yapay zeka laboratuvar ortagisin. "
         "Dogal, akici, profesyonel ve kusursuz bir Turkce ile konus. Devrik veya ceviri kokan cumleler kurma. "
         "Kisa, net ve karizmatik yanit ver (en fazla 3-4 cumle). "
         "Sana bir laboratuvar araci sonucu verildiyse ASLA sayi uydurma; sadece verilen gercek sayilari yorumla. "
@@ -612,13 +702,38 @@ def api_sohbet(veri: SohbetIstek):
     gecmis = [{"role": m["role"], "content": m["content"]} for m in _hafiza_getir(10)]
     mesaj_listesi = [{"role": "system", "content": sistem_icerik}] + gecmis
 
-    if arac_adi:
+    if arac_adi == "pubmed_makale_ara" and isinstance(arac_sonuc, dict) and "makaleler" in arac_sonuc:
+        kisa_liste = [
+            {
+                "yil": m["yil"],
+                "pmid": m["pmid"],
+                "atif": m["atif_sayisi"],
+                "dergi": m["dergi"],
+                "baslik": m["baslik"],
+                "ozet": m["ozet"][:260],
+            }
+            for m in arac_sonuc["makaleler"][:3]
+        ]
+        sonuc_ozet = json.dumps({"toplam": arac_sonuc["toplam_bulunan"], "makaleler": kisa_liste}, ensure_ascii=False)
+        kullanici_prompt = (
+            f"Kullanici istegi: {mesaj}\n\n"
+            f"PubMed gercek sonuclari: {sonuc_ozet}\n\n"
+            "SADECE yukaridaki gercek makaleleri (tam yil, dergi, atif sayisi ve PMID belirterek) Turkce kisa ve net ozetle. "
+            "ASLA kendi hafizandan makale, yil veya dergi uydurma."
+        )
+    elif arac_adi:
         sonuc_ozet = json.dumps(arac_sonuc, ensure_ascii=False, default=str)[:2600]
         kullanici_prompt = (
             f"Kullanici istegi: {mesaj}\n\n"
             f"Calistirilan gercek arac: {arac_adi}\n"
             f"Gercek arac sonucu: {sonuc_ozet}\n\n"
             "Bu gercek verilere dayanarak kullaniciya kisa, net ve akici bir Turkce rapor sun."
+        )
+    elif isinstance(arac_sonuc, dict) and "hata" in arac_sonuc:
+        kullanici_prompt = (
+            f"Kullanici istegi: {mesaj}\n"
+            f"Arac calisirken hata olustu: {arac_sonuc['hata']}\n"
+            "Kullaniciya aracin neden sonuc bulamadigini kisa ve durustce acikla, asla veri uydurma."
         )
     else:
         kullanici_prompt = mesaj
@@ -655,7 +770,7 @@ def api_sohbet(veri: SohbetIstek):
 
 if __name__ == "__main__":
     import uvicorn
-    print("\n>>> Biyo-Jarvis v6.5 Kokpit baslatiliyor: http://127.0.0.1:8000\n")
+    print("\n>>> Biyo-Jarvis v7.0 Kokpit baslatiliyor: http://127.0.0.1:8000\n")
     uvicorn.run(app, host="127.0.0.1", port=8000)
 
 

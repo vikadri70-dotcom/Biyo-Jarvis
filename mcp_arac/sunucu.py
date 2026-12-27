@@ -24,6 +24,8 @@ from cekirdek.dna_tasarim import dna_optimize_et, restriksiyon_tara, primer_tasa
 from cekirdek.crispr_ve_yapi import crispr_grna_tasarla, alphafold_3d_cek
 from cekirdek.mutasyon_ve_klonlama import nokta_mutasyonu_uygula, klonlama_kaseti_olustur
 from cekirdek.veri_ve_ag import uniprot_ara, string_etkilesim_agi_getir
+from cekirdek.literatur import pubmed_ara
+from cekirdek.sanal_jel import sanal_jel_ve_harita_olustur
 from rapor.html_rapor import html_rapor_olustur, filogenetik_rapor_olustur
 
 CIKTI_KLASORU = os.path.join(PROJE_KOKU, "ciktilar")
@@ -243,6 +245,28 @@ def string_etkilesim_agi(protein_veya_gen: str, organizma: str = "insan", partne
     """STRING-db uzerinden protein-protein etkilesim agini (PPI) ceker, en guclu partnerleri ve yuksek cozunurluklu PNG ag grafigini uretir."""
     with contextlib.redirect_stdout(sys.stderr):
         return string_etkilesim_agi_getir(protein_veya_gen, organizma, partner_sayisi, CIKTI_KLASORU)
+
+
+
+
+@mcp.tool()
+def pubmed_makale_ara(sorgu: str, adet: int = 5, sirala: str = "alaka") -> dict:
+    """PubMed ve Europe PMC uzerinde canli bilimsel makale tarar; baslik, PMID, DOI, atif sayisi ve ozet dondurur."""
+    with contextlib.redirect_stdout(sys.stderr):
+        return pubmed_ara(sorgu, adet, sirala)
+
+
+
+
+@mcp.tool()
+def sanal_agaroz_jel_simule_et(
+    cds_kodu: str,
+    enzimler: list[str] | None = None,
+    vektor_bp: int = 5400,
+) -> dict:
+    """NCBI CDS/mRNA dizisi uzerinde sanal restriksiyon kesimi yapar; 1 kb DNA ladderli agaroz jel ve kesim haritasi PNG uretir."""
+    with contextlib.redirect_stdout(sys.stderr):
+        return sanal_jel_ve_harita_olustur(cds_kodu, enzimler, vektor_bp, CIKTI_KLASORU)
 
 
 if __name__ == "__main__":

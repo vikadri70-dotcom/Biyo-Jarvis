@@ -1,16 +1,17 @@
-# Biyo-Jarvis v6.5
+# Biyo-Jarvis v7.0
 
-**Biyo-Jarvis**, yerel yapay zeka modelleri (**Ollama**), **FastMCP** arac mimarisi, etkilesimli web kokpiti ve **ElevenLabs** noral ses motorunu bir araya getiren acik kaynakli bir **Hesaplamali Biyoloji ve Sentetik Biyoloji Laboratuvar Asistani**dir.
+**Biyo-Jarvis**, yerel yapay zeka modelleri (**Ollama**), **FastMCP** arac mimarisi, etkilesimli web kokpiti ve **ElevenLabs** noral ses motorunu bir araya getiren acik kaynakli bir **Hesaplamali Biyoloji, Literatur ve Sentetik Biyoloji Laboratuvar Asistani**dir.
 
-## One Cikan Ozellikler (v6.5)
+## One Cikan Ozellikler (v7.0)
 
-- **11 Standart MCP Biyoinformatik Araci:** Protein analizi, hizalama, AlphaFold 3D, CRISPR-Cas9, DNA Chisel kodon optimizasyonu, klonlama kaseti, nokta mutasyonu, filogenetik agac, canli UniProt arama ve STRING-db etkilesim agi.
+- **13 Standart MCP Biyoinformatik Araci:** Protein analizi, hizalama, AlphaFold 3D, CRISPR-Cas9, DNA Chisel kodon optimizasyonu, klonlama kaseti, nokta mutasyonu, filogenetik agac, canli UniProt arama, STRING-db etkilesim agi, **canli PubMed/Europe PMC makale tarama** ve **sanal agaroz jel elektroforezi**.
+- **Anti-Halusinasyon Literatur Motoru:** Europe PMC / PubMed API uzerinden gercek makale basliklari, ozetler, atif sayilari, **PMID** ve **DOI** bilgilerini canli ceker.
+- **Sanal Islak Laboratuvar:** 1 kb DNA Ladder'li UV transiluminator agaroz jel goruntusu, restriksiyon kesim haritasi ve plazmid klonlama dogrulama bantlari uretir.
 - **Sozluksuz Canli Veri Kesfi:** Bilinmeyen gen/protein adlarini (orn. BRCA1, TP53, SALL4) UniProtKB uzerinden otomatik bulup ilgili analiz motoruna aktarir.
-- **Etkilesimli Web Kokpiti (FastAPI):** Sekmeli laboratuvar kontrolleri, 3D protein goruntuleme, yuksek cozunurluklu grafik/ag sahnesi ve sesli komut destegi.
-- **Sinematik Noral Ses:** ElevenLabs (eleven_multilingual_v2) entegrasyonu ve otomatik edge-tts yedegi.
-- **Kalici Hafiza (SQLite):** Sohbet gecmisini ve aktif gen/protein baglamini yerel veritabaninda (biyo_jarvis_hafiza.db) saklar.
+- **Etkilesimli Web Kokpiti (FastAPI):** Sekmeli laboratuvar kontrolleri, 3D protein goruntuleme, grafik/ag/jel sahnesi ve sesli komut destegi.
+- **Sinematik Noral Ses & Kalici Hafiza:** ElevenLabs (eleven_multilingual_v2) + edge-tts yedegi ve SQLite (biyo_jarvis_hafiza.db) kalici sohbet/baglam hafizasi.
 
-## 11 MCP Laboratuvar Araci
+## 13 MCP Laboratuvar Araci
 
 | Arac | Islev | Motor / Kaynak |
 | :--- | :--- | :--- |
@@ -25,6 +26,8 @@
 | tam_rapor_calistir | Protein, hizalama ve DNA analizlerini tek HTML raporunda birlestirir | Ozel HTML Rapor Motoru |
 | uniprot_canli_ara | Gen/protein adlarini UniProtKB (Swiss-Prot oncelikli) uzerinde canli arar | UniProt REST API |
 | string_etkilesim_agi | Protein-protein etkilesim (PPI) partnerleri ve yuksek cozunurluklu ag grafigi uretir | STRING-db API |
+| pubmed_makale_ara | PubMed / Europe PMC uzerinde canli makale, PMID, DOI ve atif taramasi yapar | Europe PMC REST API |
+| sanal_agaroz_jel_simule_et | Restriksiyon kesimi, 1 kb ladderli sanal agaroz jel ve kesim haritasi PNG uretir | Matplotlib + Biopython |
 
 ## Kurulum
 
@@ -61,8 +64,10 @@ BiyoJarvis/
 |   |-- dna_tasarim.py            # DNA Chisel & primer3-py
 |   |-- crispr_ve_yapi.py         # CRISPR-Cas9 gRNA & AlphaFold 3D
 |   |-- mutasyon_ve_klonlama.py   # Nokta mutasyonu & klonlama kaseti
-|   +-- veri_ve_ag.py             # Canli UniProt & STRING-db agi
-|-- mcp_arac/sunucu.py            # FastMCP sunucusu (11 MCP araci)
+|   |-- veri_ve_ag.py             # Canli UniProt & STRING-db agi
+|   |-- literatur.py              # Canli PubMed / Europe PMC tarama
+|   +-- sanal_jel.py              # Sanal agaroz jel & restriksiyon haritasi
+|-- mcp_arac/sunucu.py            # FastMCP sunucusu (13 MCP araci)
 |-- rapor/                        # HTML rapor ureteci
 |-- web_sunucu.py                 # FastAPI, akilli ajan, SQLite hafiza & TTS
 |-- ajan.py                       # Yerel terminal ajani
