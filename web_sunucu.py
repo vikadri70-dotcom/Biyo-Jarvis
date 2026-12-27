@@ -38,7 +38,8 @@ os.makedirs(ARAYUZ_DIR, exist_ok=True)
 YUKLEMELER_DIR = os.path.join(BASE_DIR, "yuklemeler")
 os.makedirs(YUKLEMELER_DIR, exist_ok=True)
 
-app = FastAPI(title="Biyo-Jarvis v7.5 Kokpit")
+app = FastAPI(title="Biyo-Jarvis v8.0 Kokpit")
+
 app.mount("/ciktilar", StaticFiles(directory=CIKTILAR_DIR), name="ciktilar")
 
 
@@ -831,7 +832,7 @@ def api_sohbet(veri: SohbetIstek):
         arac_sonuc = {"hata": str(arac_hata)}
 
     sistem_icerik = (
-        "Sen Biyo-Jarvis v7.5'sin: sentetik biyoloji ve hesaplamali biyoloji odakli yerel yapay zeka laboratuvar ortagisin. "
+        "Sen Biyo-Jarvis v8.0'sin: sentetik biyoloji ve hesaplamali biyoloji odakli yerel yapay zeka laboratuvar ortagisin. "
         "Dogal, akici, profesyonel ve kusursuz bir Turkce ile konus. Devrik veya ceviri kokan cumleler kurma. "
         "Kisa, net ve karizmatik yanit ver (en fazla 3-4 cumle). "
         "Sana bir laboratuvar araci sonucu verildiyse ASLA sayi uydurma; sadece verilen gercek sayilari yorumla. "
@@ -914,9 +915,14 @@ def api_sohbet(veri: SohbetIstek):
     except Exception as e:
         return JSONResponse(status_code=500, content={"durum": "hata", "mesaj": f"Ollama baglanti hatasi: {e}"})
 
+
+# --- Biyo-Jarvis v8.0 Moduler Router ---
+from api.v8_rotalar import router as v8_router
+app.include_router(v8_router)
+
 if __name__ == "__main__":
     import uvicorn
-    print("\n>>> Biyo-Jarvis v7.5 Kokpit baslatiliyor: http://127.0.0.1:8000\n")
+    print("\n>>> Biyo-Jarvis v8.0 Kokpit baslatiliyor: http://127.0.0.1:8000\n")
     uvicorn.run(app, host="127.0.0.1", port=8000)
 
 

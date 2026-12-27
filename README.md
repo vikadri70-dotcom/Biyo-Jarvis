@@ -1,9 +1,12 @@
-# Biyo-Jarvis v7.5
+# Biyo-Jarvis v8.0
 
 **Biyo-Jarvis**, yerel yapay zeka modelleri (**Ollama**), **FastMCP** arac mimarisi, etkilesimli web kokpiti, **faster-whisper** bilimsel ses tanima ve **ElevenLabs** noral ses motorunu bir araya getiren acik kaynakli bir **Hesaplamali Biyoloji, Klinik Varyant, Literatur ve Sentetik Biyoloji Arastirma Istasyonu**dur.
 
-## One Cikan Ozellikler (v7.5)
+## One Cikan Ozellikler (v8.0)
 
+- **Cok Adimli Otonom Planlayici (`ajan_motoru/`):** Karmasik istekleri tek cumlede 2-5 adimlik zincirleme MCP gorevlerine boler (`UniProt -> ClinVar/Domain -> STRING -> PubMed`) ve adimlar arasi veri aktarir.
+- **Izole Proje Calisma Alanlari (Workspaces) & SQLite API Cache (`hafiza/`):** Her arastirma konusu kendi sohbet gecmisi, baglami ve coklu PDF arsivine sahiptir; tekrarlanan API sorgulari yerel onbellekten milisaniyeler icinde doner.
+- **Canli SSE Ilerleme Akisi & SHA-256 Deney Kayit Izi (Provenance):** Uzun analizlerde kokpit donmadan adim adim canli ilerleme gosterir ve her ciktinin SHA-256 ozetini FAIR uyumlu deney manifestine kaydeder.
 - **14 Standart MCP Biyoinformatik Araci:** Protein analizi, hizalama, AlphaFold 3D, CRISPR-Cas9, DNA Chisel kodon optimizasyonu, klonlama kaseti, nokta mutasyonu, filogenetik agac, canli UniProt arama, STRING-db etkilesim agi, canli PubMed/Europe PMC makale tarama, sanal agaroz jel elektroforezi ve **ClinVar + InterPro klinik varyant / protein domain analizi**.
 - **Yerel Dosya Yukleme & Mini-RAG (FASTA / PDB / PDF / TXT):** Kokpite surukle-birak veya ata? butonuyla dosya yukleyin; DNA FASTA icin CRISPR + sanal jel, PDB icin canli 3Dmol.js sahnesi, PDF makaleler icin kaynakli Mini-RAG soru-cevap calistirin.
 - **Bilimsel Turkce Ses Tanima (faster-whisper):** Biyoinformatik terimlerine (Dsup, Tardigrad, BRCA1, EcoRI vb.) ozel prompt ile yerel `small` model uzerinden yuksek dogruluklu mikrofon komutlari.
