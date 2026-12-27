@@ -1,17 +1,17 @@
-# Biyo-Jarvis v7.0
+# Biyo-Jarvis v7.5
 
-**Biyo-Jarvis**, yerel yapay zeka modelleri (**Ollama**), **FastMCP** arac mimarisi, etkilesimli web kokpiti ve **ElevenLabs** noral ses motorunu bir araya getiren acik kaynakli bir **Hesaplamali Biyoloji, Literatur ve Sentetik Biyoloji Laboratuvar Asistani**dir.
+**Biyo-Jarvis**, yerel yapay zeka modelleri (**Ollama**), **FastMCP** arac mimarisi, etkilesimli web kokpiti, **faster-whisper** bilimsel ses tanima ve **ElevenLabs** noral ses motorunu bir araya getiren acik kaynakli bir **Hesaplamali Biyoloji, Klinik Varyant, Literatur ve Sentetik Biyoloji Arastirma Istasyonu**dur.
 
-## One Cikan Ozellikler (v7.0)
+## One Cikan Ozellikler (v7.5)
 
-- **13 Standart MCP Biyoinformatik Araci:** Protein analizi, hizalama, AlphaFold 3D, CRISPR-Cas9, DNA Chisel kodon optimizasyonu, klonlama kaseti, nokta mutasyonu, filogenetik agac, canli UniProt arama, STRING-db etkilesim agi, **canli PubMed/Europe PMC makale tarama** ve **sanal agaroz jel elektroforezi**.
-- **Anti-Halusinasyon Literatur Motoru:** Europe PMC / PubMed API uzerinden gercek makale basliklari, ozetler, atif sayilari, **PMID** ve **DOI** bilgilerini canli ceker.
-- **Sanal Islak Laboratuvar:** 1 kb DNA Ladder'li UV transiluminator agaroz jel goruntusu, restriksiyon kesim haritasi ve plazmid klonlama dogrulama bantlari uretir.
-- **Sozluksuz Canli Veri Kesfi:** Bilinmeyen gen/protein adlarini (orn. BRCA1, TP53, SALL4) UniProtKB uzerinden otomatik bulup ilgili analiz motoruna aktarir.
-- **Etkilesimli Web Kokpiti (FastAPI):** Sekmeli laboratuvar kontrolleri, 3D protein goruntuleme, grafik/ag/jel sahnesi ve sesli komut destegi.
-- **Sinematik Noral Ses & Kalici Hafiza:** ElevenLabs (eleven_multilingual_v2) + edge-tts yedegi ve SQLite (biyo_jarvis_hafiza.db) kalici sohbet/baglam hafizasi.
+- **14 Standart MCP Biyoinformatik Araci:** Protein analizi, hizalama, AlphaFold 3D, CRISPR-Cas9, DNA Chisel kodon optimizasyonu, klonlama kaseti, nokta mutasyonu, filogenetik agac, canli UniProt arama, STRING-db etkilesim agi, canli PubMed/Europe PMC makale tarama, sanal agaroz jel elektroforezi ve **ClinVar + InterPro klinik varyant / protein domain analizi**.
+- **Yerel Dosya Yukleme & Mini-RAG (FASTA / PDB / PDF / TXT):** Kokpite surukle-birak veya ata? butonuyla dosya yukleyin; DNA FASTA icin CRISPR + sanal jel, PDB icin canli 3Dmol.js sahnesi, PDF makaleler icin kaynakli Mini-RAG soru-cevap calistirin.
+- **Bilimsel Turkce Ses Tanima (faster-whisper):** Biyoinformatik terimlerine (Dsup, Tardigrad, BRCA1, EcoRI vb.) ozel prompt ile yerel `small` model uzerinden yuksek dogruluklu mikrofon komutlari.
+- **Klinik Varyant & Domain Mimarisi:** UniProt/InterPro fonksiyonel domainlerini ve NCBI ClinVar klinik onemini (Pathogenic/Benign, hastalik, VCV) canli cekip domain + mutasyon haritasi PNG uretir.
+- **Anti-Halusinasyon Literatur Motoru & Sanal Islak Laboratuvar:** Gercek PMID/DOI/atif sayili PubMed taramasi ve 1 kb DNA Ladder'li UV transiluminator sanal agaroz jel simulasyonu.
+- **Sinematik Noral Ses & Kalici Hafiza:** ElevenLabs (`eleven_multilingual_v2`) + `edge-tts` yedegi ve SQLite (`biyo_jarvis_hafiza.db`) kalici sohbet/baglam hafizasi.
 
-## 13 MCP Laboratuvar Araci
+## 14 MCP Laboratuvar Araci
 
 | Arac | Islev | Motor / Kaynak |
 | :--- | :--- | :--- |
@@ -28,6 +28,7 @@
 | string_etkilesim_agi | Protein-protein etkilesim (PPI) partnerleri ve yuksek cozunurluklu ag grafigi uretir | STRING-db API |
 | pubmed_makale_ara | PubMed / Europe PMC uzerinde canli makale, PMID, DOI ve atif taramasi yapar | Europe PMC REST API |
 | sanal_agaroz_jel_simule_et | Restriksiyon kesimi, 1 kb ladderli sanal agaroz jel ve kesim haritasi PNG uretir | Matplotlib + Biopython |
+| domain_ve_varyant_analiz_et | UniProt/InterPro domain haritasi ve NCBI ClinVar klinik varyant analizi uretir | UniProt + ClinVar API |
 
 ## Kurulum
 
@@ -38,7 +39,7 @@ pip install -r requirements.txt
 ollama pull gemma3:4b
 ```
 
-*(Istege bagli)* Sinematik ses icin proje kok dizininde .env dosyasi olusturun:
+*(Istege bagli)* Sinematik ses icin proje kok dizininde `.env` dosyasi olusturun:
 
 ```env
 ELEVENLABS_API_KEY=your_api_key_here
@@ -58,7 +59,7 @@ python ajan.py
 
 ```text
 BiyoJarvis/
-|-- arayuz/index.html             # Web kokpiti arayuzu
+|-- arayuz/index.html             # Web kokpiti arayuzu (FASTA/PDB/PDF yukleme + Whisper)
 |-- cekirdek/
 |   |-- ncbi_ve_protein.py        # NCBI, ProtParam, BLOSUM62, UPGMA
 |   |-- dna_tasarim.py            # DNA Chisel & primer3-py
@@ -66,10 +67,13 @@ BiyoJarvis/
 |   |-- mutasyon_ve_klonlama.py   # Nokta mutasyonu & klonlama kaseti
 |   |-- veri_ve_ag.py             # Canli UniProt & STRING-db agi
 |   |-- literatur.py              # Canli PubMed / Europe PMC tarama
-|   +-- sanal_jel.py              # Sanal agaroz jel & restriksiyon haritasi
-|-- mcp_arac/sunucu.py            # FastMCP sunucusu (13 MCP araci)
+|   |-- sanal_jel.py              # Sanal agaroz jel & restriksiyon haritasi
+|   |-- dosya_okuyucu.py          # Yerel FASTA / PDB / PDF Mini-RAG okuyucu
+|   |-- ses_tanima.py             # Yerel faster-whisper bilimsel STT motoru
+|   +-- varyant_ve_domain.py      # UniProt/InterPro domain & ClinVar varyant motoru
+|-- mcp_arac/sunucu.py            # FastMCP sunucusu (14 MCP araci)
 |-- rapor/                        # HTML rapor ureteci
-|-- web_sunucu.py                 # FastAPI, akilli ajan, SQLite hafiza & TTS
+|-- web_sunucu.py                 # FastAPI, akilli ajan, SQLite hafiza, STT & TTS
 |-- ajan.py                       # Yerel terminal ajani
 +-- main.py                       # Klasik komut satiri akisi
 ```

@@ -7,3 +7,6 @@ ollama
 fastapi
 uvicorn
 edge-tts
+python-multipart
+pypdf
+faster-whisper

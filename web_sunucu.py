@@ -1,3 +1,4 @@
+import tempfile
 import sqlite3
 from datetime import datetime
 import re
@@ -5,11 +6,13 @@ import json
 import os
 import urllib.request
 import edge_tts
-from fastapi import FastAPI
+from fastapi import FastAPI, File, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from cekirdek.ses_tanima import ses_metne_cevir
+from cekirdek.dosya_okuyucu import dosya_isle, pdf_alakali_parcalari_sec
 from mcp_arac.sunucu import (
     alphafold_3d_yapi_getir,
     crispr_grna_tasarla_araci,
@@ -24,6 +27,7 @@ from mcp_arac.sunucu import (
     uniprot_canli_ara,
     pubmed_makale_ara,
     sanal_agaroz_jel_simule_et,
+    domain_ve_varyant_analiz_et,
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -31,8 +35,10 @@ CIKTILAR_DIR = os.path.join(BASE_DIR, "ciktilar")
 ARAYUZ_DIR = os.path.join(BASE_DIR, "arayuz")
 os.makedirs(CIKTILAR_DIR, exist_ok=True)
 os.makedirs(ARAYUZ_DIR, exist_ok=True)
+YUKLEMELER_DIR = os.path.join(BASE_DIR, "yuklemeler")
+os.makedirs(YUKLEMELER_DIR, exist_ok=True)
 
-app = FastAPI(title="Biyo-Jarvis v7.0 Kokpit")
+app = FastAPI(title="Biyo-Jarvis v7.5 Kokpit")
 app.mount("/ciktilar", StaticFiles(directory=CIKTILAR_DIR), name="ciktilar")
 
 
@@ -246,6 +252,11 @@ def api_tam_rapor(veri: TamRaporIstek):
         return {"durum": "ok", "sonuc": tam_rapor_calistir(veri.proje_adi.strip(), veri.protein1_kodu.strip(), veri.protein2_kodu.strip(), veri.cds_kodu.strip(), veri.hedef_organizma.strip())}
     except Exception as e:
         return JSONResponse(status_code=500, content={"durum": "hata", "mesaj": str(e)})
+
+
+class DomainVaryantIstek(BaseModel):
+    hedef: str
+    mutasyon: str = ""
 
 
 class PubmedIstek(BaseModel):
@@ -517,11 +528,54 @@ def _jel_enzimlerini_cikar(mesaj: str) -> list[str] | None:
     bulunan = [e for e in _JEL_ENZIMLER if e.lower() in k]
     return bulunan if bulunan else None
 
+
+_DOMAIN_HARIC = {
+    "CLINVAR", "INTERPRO", "UNIPROT", "DOMAIN", "DOMAINS", "VARYANT", "MUTASYON",
+    "KLINIK", "PATOJEN", "PATOJENIK", "HASTALIK", "ANALIZ", "ANALIZI", "ANALIZINI",
+    "YAP", "GETIR", "GOSTER", "HARITA", "HARITASI", "PROTEIN", "GEN", "DNA", "RNA",
+    "PDB", "PDF", "FASTA", "MCP", "API", "AA", "BP", "VE", "ILE", "ICIN", "BU", "BUNUN",
+}
+
+def _domain_hedef_ve_mutasyon_cikar(mesaj: str, baglam: dict) -> tuple[str, str]:
+    mut_eslesme = re.search(r"\b([ACDEFGHIKLMNPQRSTVWY]\d{1,5}[ACDEFGHIKLMNPQRSTVWY*])\b", mesaj.upper())
+    mutasyon = mut_eslesme.group(1) if mut_eslesme else ""
+    hedef = ""
+    for tok in re.findall(r"[A-Za-z0-9._-]+", mesaj):
+        temiz = tok.split("'")[0].split(chr(8217))[0].upper()
+        if not temiz or temiz == mutasyon or temiz in _DOMAIN_HARIC:
+            continue
+        if re.fullmatch(r"[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2}", temiz.split(".")[0]):
+            hedef = temiz.split(".")[0]
+            break
+        if re.fullmatch(r"[A-Z][A-Z0-9-]{2,9}", temiz) and (any(c.isdigit() for c in temiz) or temiz in ("DSUP", "SALL4", "BRCA1", "BRCA2", "TP53", "KRAS", "EGFR", "BRAF", "MYC", "OCT4", "SOX2", "NANOG")):
+            hedef = temiz
+            break
+    if not hedef:
+        hedef = baglam.get("gen_adi") or baglam.get("protein") or ""
+    return hedef, mutasyon
+
 def _ajan_arac_calistir(mesaj: str):
     kucuk = _tr_norm(mesaj)
     baglam = _baglam_oku()
     organizma = _organizma_tespit(mesaj)
     kodlar, mutasyonlar, cds_aday, gen_sembolu = _kodlari_cikar(mesaj)
+
+    # 0C. Yuklu PDF/TXT uzerinde yerel Mini-RAG soru-cevap
+    if baglam.get("aktif_belge_metin") and any(k in kucuk for k in [
+        "pdf", "belge", "dokuman", "yukledigim", "dosya", "bu makale", "notlar", "metinde", "raporda"
+    ]):
+        belge_ad = baglam.get("aktif_belge_ad", "Yuklu Belge")
+        pasajlar = pdf_alakali_parcalari_sec(baglam["aktif_belge_metin"], mesaj, 950, 3)
+        print(f"[AJAN] yerel_belge_rag({belge_ad})")
+        return "yerel_belge_rag", {"dosya_adi": belge_ad, "pasajlar": pasajlar}, False
+
+    # 0D. ClinVar + InterPro klinik varyant ve protein domain analizi
+    if any(k in kucuk for k in ["clinvar", "interpro", "domain", "klinik varyant", "patojen", "hastalik iliski", "hangi domain", "hangi bolge"]):
+        hedef, mutasyon = _domain_hedef_ve_mutasyon_cikar(mesaj, baglam)
+        if hedef:
+            print(f"[AJAN] domain_ve_varyant_analiz_et({hedef}, mutasyon={mutasyon})")
+            _baglam_yaz("gen_adi", hedef)
+            return "domain_ve_varyant_analiz_et", _fn(domain_ve_varyant_analiz_et)(hedef, mutasyon), True
 
     # 0A. PubMed / Europe PMC canli makale tarama
     if any(k in kucuk for k in ["pubmed", "makale", "literatur", "yayin", "atif"]):
@@ -625,6 +679,91 @@ def _ajan_arac_calistir(mesaj: str):
     return None, None, False
 
 
+@app.post("/api/stt")
+async def api_stt(ses: UploadFile = File(...)):
+    tmp_yol = ""
+    try:
+        icerik = await ses.read()
+        if not icerik:
+            return JSONResponse(status_code=400, content={"durum": "hata", "mesaj": "Bos ses kaydi."})
+        uzanti = os.path.splitext(ses.filename or "kayit.webm")[1] or ".webm"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=uzanti) as tmp:
+            tmp.write(icerik)
+            tmp_yol = tmp.name
+        metin = ses_metne_cevir(tmp_yol)
+        print(f"[WHISPER STT] {metin}")
+        return {"durum": "ok", "metin": metin}
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"durum": "hata", "mesaj": str(e)})
+    finally:
+        if tmp_yol and os.path.exists(tmp_yol):
+            try:
+                os.remove(tmp_yol)
+            except Exception:
+                pass
+
+
+@app.post("/api/dosya_yukle")
+async def api_dosya_yukle(dosya: UploadFile = File(...)):
+    try:
+        ham_ad = os.path.basename(dosya.filename or "dosya.txt")
+        guvenli_ad = re.sub(r"[^a-zA-Z0-9._-]", "_", ham_ad)
+        kayit_yolu = os.path.join(YUKLEMELER_DIR, guvenli_ad)
+        icerik = await dosya.read()
+        with open(kayit_yolu, "wb") as f:
+            f.write(icerik)
+
+        sonuc = dosya_isle(kayit_yolu, guvenli_ad, CIKTILAR_DIR)
+        tur = sonuc.get("dosya_turu")
+
+        if tur in ("pdf", "txt"):
+            _baglam_yaz("aktif_belge_ad", guvenli_ad)
+            _baglam_yaz("aktif_belge_metin", sonuc.pop("tam_metin", ""))
+            sayfa_bilgi = f" ({sonuc.get('sayfa_sayisi')} sayfa)" if tur == "pdf" else ""
+            ozet = (
+                f"{guvenli_ad}{sayfa_bilgi} hafizaya alindi ({sonuc.get('karakter_sayisi')} karakter). "
+                "Artik bu belgeyle ilgili istedigin soruyu sorabilirsin dostum."
+            )
+        elif tur == "fasta_dna":
+            bantlar = ", ".join(str(x) for x in sonuc.get("kesim_bantlari_bp", []))
+            ozet = (
+                f"DNA FASTA ({guvenli_ad}) analiz edildi: {sonuc['uzunluk_bp']} bp, GC %{sonuc['gc_yuzde']}. "
+                f"En iyi 3 CRISPR hedefi secildi ve sanal agaroz jel grafigi uretildi (kesim bantlari: {bantlar} bp)."
+            )
+        elif tur == "fasta_protein":
+            a = sonuc["analiz"]
+            ozet = (
+                f"Protein FASTA ({guvenli_ad}) analiz edildi: {a['uzunluk']} AA, "
+                f"pI {round(a['pi'], 2)}, GRAVY {round(a['gravy'], 3)}, kararsizlik {round(a['kararsizlik'], 2)}."
+            )
+        elif tur == "pdb":
+            ozet = (
+                f"3D PDB ({guvenli_ad}) yuklendi: {sonuc['amino_asit_sayisi']} kalinti, "
+                f"zincirler {', '.join(sonuc['zincirler']) or 'A'}, ort. skor {sonuc['ortalama_bfactor_plddt']}. "
+                "Etkilesimli 3D model sag sahneye aktarildi."
+            )
+        else:
+            ozet = f"{guvenli_ad} basariyla islendi."
+
+        _hafiza_ekle("assistant", ozet)
+        return {
+            "durum": "ok",
+            "ozet": ozet,
+            "sonuc": sonuc,
+            "gorsel_guncelle": bool(sonuc.get("gorsel_guncelle")),
+        }
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"durum": "hata", "mesaj": str(e)})
+
+
+@app.post("/api/domain_varyant")
+def api_domain_varyant(veri: DomainVaryantIstek):
+    try:
+        return {"durum": "ok", "sonuc": _fn(domain_ve_varyant_analiz_et)(veri.hedef.strip(), veri.mutasyon.strip())}
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"durum": "hata", "mesaj": str(e)})
+
+
 @app.post("/api/pubmed")
 def api_pubmed(veri: PubmedIstek):
     try:
@@ -665,7 +804,7 @@ def api_string(veri: StringIstek):
 
 @app.get("/api/sohbet_gecmisi")
 def api_sohbet_gecmisi():
-    return {"durum": "ok", "mesajlar": _hafiza_getir(30), "baglam": _baglam_oku()}
+    b = _baglam_oku(); b.pop("aktif_belge_metin", None); return {"durum": "ok", "mesajlar": _hafiza_getir(30), "baglam": b}
 
 
 @app.post("/api/sohbet_sifirla")
@@ -692,7 +831,7 @@ def api_sohbet(veri: SohbetIstek):
         arac_sonuc = {"hata": str(arac_hata)}
 
     sistem_icerik = (
-        "Sen Biyo-Jarvis v7.0'sin: sentetik biyoloji ve hesaplamali biyoloji odakli yerel yapay zeka laboratuvar ortagisin. "
+        "Sen Biyo-Jarvis v7.5'sin: sentetik biyoloji ve hesaplamali biyoloji odakli yerel yapay zeka laboratuvar ortagisin. "
         "Dogal, akici, profesyonel ve kusursuz bir Turkce ile konus. Devrik veya ceviri kokan cumleler kurma. "
         "Kisa, net ve karizmatik yanit ver (en fazla 3-4 cumle). "
         "Sana bir laboratuvar araci sonucu verildiyse ASLA sayi uydurma; sadece verilen gercek sayilari yorumla. "
@@ -702,7 +841,14 @@ def api_sohbet(veri: SohbetIstek):
     gecmis = [{"role": m["role"], "content": m["content"]} for m in _hafiza_getir(10)]
     mesaj_listesi = [{"role": "system", "content": sistem_icerik}] + gecmis
 
-    if arac_adi == "pubmed_makale_ara" and isinstance(arac_sonuc, dict) and "makaleler" in arac_sonuc:
+    if arac_adi == "yerel_belge_rag" and isinstance(arac_sonuc, dict):
+        kullanici_prompt = (
+            f"Kullanici sorusu: {mesaj}\n\n"
+            f"Yuklu belge: {arac_sonuc.get('dosya_adi')}\n"
+            f"Belgeden alinan ilgili pasajlar:\n{arac_sonuc.get('pasajlar', '')[:3000]}\n\n"
+            "SADECE yukaridaki pasajlara dayanarak Turkce, net ve kisa yanit ver. Pasajlarda olmayan bir bilgiyi uydurma."
+        )
+    elif arac_adi == "pubmed_makale_ara" and isinstance(arac_sonuc, dict) and "makaleler" in arac_sonuc:
         kisa_liste = [
             {
                 "yil": m["yil"],
@@ -770,7 +916,7 @@ def api_sohbet(veri: SohbetIstek):
 
 if __name__ == "__main__":
     import uvicorn
-    print("\n>>> Biyo-Jarvis v7.0 Kokpit baslatiliyor: http://127.0.0.1:8000\n")
+    print("\n>>> Biyo-Jarvis v7.5 Kokpit baslatiliyor: http://127.0.0.1:8000\n")
     uvicorn.run(app, host="127.0.0.1", port=8000)
 
 

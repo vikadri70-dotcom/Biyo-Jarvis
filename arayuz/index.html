@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Biyo-Jarvis v7.0 | Sentetik Biyoloji Kokpiti</title>
+  <title>Biyo-Jarvis v7.5 | Sentetik Biyoloji Kokpiti</title>
   <style>
     :root {
       --bg: #050a14;
@@ -205,7 +205,7 @@
 </head>
 <body>
   <header>
-    <div class="brand">BIYO-JARVIS <span>v7.0 // 13 MCP ARACI + NORAL SES</span></div>
+    <div class="brand">BIYO-JARVIS <span>v7.5 // 14 MCP ARACI + NORAL SES</span></div>
     <div class="status"><div class="dot"></div> YEREL MOTOR AKTIF</div>
   </header>
   <main>
@@ -288,11 +288,11 @@
       </div>
 
       <div class="chat-log" id="chatLog">
-        <div class="msg ai">Biyo-Jarvis v7.0 hazır dostum. Nöral Türkçe ses motoru ve 13 laboratuvar aracının tamamı aktif.</div>
+        <div class="msg ai">Biyo-Jarvis v7.5 hazır dostum. Nöral Türkçe ses motoru ve 14 laboratuvar aracının tamamı aktif.</div>
       </div>
       <div class="chat-input">
         <input id="chatInput" placeholder="Biyo-Jarvis'e sor..." onkeydown="if(event.key==='Enter') mesajGonder()" />
-        <button class="primary" onclick="mesajGonder()">Gönder</button><button type="button" onclick="hafizaSifirlaV65()" title="Kalici hafizayi sifirla" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;padding:0 10px;border-radius:8px;cursor:pointer;margin-left:4px;">&#129529;</button>
+        <button class="primary" onclick="mesajGonder()">Gönder</button><button type="button" onclick="hafizaSifirlaV65()" title="Kalici hafizayi sifirla" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;padding:0 10px;border-radius:8px;cursor:pointer;margin-left:4px;">&#129529;</button><input type="file" id="dosyaYukleInputV75" accept=".fasta,.fa,.fna,.faa,.pdb,.pdf,.txt" style="display:none" onchange="dosyaGonderV75(this.files[0]); this.value='';"><button type="button" onclick="document.getElementById('dosyaYukleInputV75').click()" title="FASTA, PDB, PDF veya TXT yukle" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;padding:0 10px;border-radius:8px;cursor:pointer;margin-left:4px;">&#128206;</button><button type="button" id="whisperBtnV75" onclick="whisperToggleV75()" title="Bilimsel Mikrofon (faster-whisper): Bas-Konus / Bas-Durdur" style="background:#1e293b;color:#34d399;border:1px solid #334155;padding:0 10px;border-radius:8px;cursor:pointer;margin-left:4px;">&#127897;</button>
       </div>
     </section>
 
@@ -519,6 +519,97 @@ async function hafizaSifirla() {
       }
     } catch (e) { console.error(e); }
   });
+})();
+</script>
+
+
+<script id="biyoJarvisV75Upload">
+(function() {
+  window.dosyaGonderV75 = async function(file) {
+    if (!file) return;
+    if (typeof mesajEkle === 'function') mesajEkle('Dosya yukleniyor: ' + file.name, 'user');
+    const fd = new FormData();
+    fd.append('dosya', file);
+    try {
+      const r = await fetch('/api/dosya_yukle', { method: 'POST', body: fd });
+      const d = await r.json();
+      if (d.durum === 'ok') {
+        if (typeof mesajEkle === 'function') mesajEkle(d.ozet, 'bot');
+        if (d.gorsel_guncelle && typeof dosyalariYukle === 'function') {
+          setTimeout(() => dosyalariYukle(), 350);
+        }
+      } else {
+        if (typeof mesajEkle === 'function') mesajEkle('Dosya hatasi: ' + (d.mesaj || 'Bilinmeyen hata'), 'bot');
+      }
+    } catch (e) {
+      if (typeof mesajEkle === 'function') mesajEkle('Yukleme baglanti hatasi: ' + e, 'bot');
+    }
+  };
+
+  // Tum pencereye surukle-birak destegi
+  window.addEventListener('dragover', (e) => { e.preventDefault(); });
+  window.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      window.dosyaGonderV75(e.dataTransfer.files[0]);
+    }
+  });
+})();
+</script>
+
+
+<script id="biyoJarvisV75Whisper">
+(function() {
+  let _kayitci = null;
+  let _parcalar = [];
+  let _akis = null;
+
+  window.whisperToggleV75 = async function() {
+    const btn = document.getElementById('whisperBtnV75');
+    if (_kayitci && _kayitci.state === 'recording') {
+      _kayitci.stop();
+      if (btn) { btn.innerHTML = '&#9203;'; btn.style.background = '#1e293b'; btn.style.color = '#fbbf24'; }
+      return;
+    }
+    try {
+      _akis = await navigator.mediaDevices.getUserMedia({ audio: true });
+      _parcalar = [];
+      _kayitci = new MediaRecorder(_akis);
+      _kayitci.ondataavailable = (e) => { if (e.data && e.data.size > 0) _parcalar.push(e.data); };
+      _kayitci.onstop = async () => {
+        try {
+          if (_akis) _akis.getTracks().forEach(t => t.stop());
+          const blob = new Blob(_parcalar, { type: 'audio/webm' });
+          const fd = new FormData();
+          fd.append('ses', blob, 'komut.webm');
+          const r = await fetch('/api/stt', { method: 'POST', body: fd });
+          const d = await r.json();
+          if (d.durum === 'ok' && d.metin && d.metin.trim()) {
+            const inp = document.querySelector('#mesaj, #sohbet-input, #chatInput, input[placeholder*="sor"], input[placeholder*="Sor"]');
+            if (inp) {
+              inp.value = d.metin.trim();
+              const gonderBtn = Array.from(document.querySelectorAll('button')).find(
+                b => b.textContent && b.textContent.trim().length <= 8 && b.textContent.toLowerCase().includes('nder')
+              );
+              if (gonderBtn) gonderBtn.click();
+            } else if (typeof mesajEkle === 'function') {
+              mesajEkle('Whisper: ' + d.metin.trim(), 'bot');
+            }
+          } else {
+            if (typeof mesajEkle === 'function') mesajEkle('Ses anlasilamadi: ' + (d.mesaj || 'Tekrar dene dostum.'), 'bot');
+          }
+        } catch (err) {
+          if (typeof mesajEkle === 'function') mesajEkle('Whisper baglanti hatasi: ' + err, 'bot');
+        } finally {
+          if (btn) { btn.innerHTML = '&#127897;'; btn.style.background = '#1e293b'; btn.style.color = '#34d399'; }
+        }
+      };
+      _kayitci.start();
+      if (btn) { btn.innerHTML = '&#9209;'; btn.style.background = '#7f1d1d'; btn.style.color = '#fecaca'; }
+    } catch (e) {
+      if (typeof mesajEkle === 'function') mesajEkle('Mikrofon izni alinamadi: ' + e, 'bot');
+    }
+  };
 })();
 </script>
 

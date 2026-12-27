@@ -9,3 +9,6 @@ ciktilar/
 
 # Yerel SQLite sohbet hafizasi
 *.db
+
+# Kullanici dosya yuklemeleri
+yuklemeler/

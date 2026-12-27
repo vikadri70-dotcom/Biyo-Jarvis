@@ -26,6 +26,7 @@ from cekirdek.mutasyon_ve_klonlama import nokta_mutasyonu_uygula, klonlama_kaset
 from cekirdek.veri_ve_ag import uniprot_ara, string_etkilesim_agi_getir
 from cekirdek.literatur import pubmed_ara
 from cekirdek.sanal_jel import sanal_jel_ve_harita_olustur
+from cekirdek.varyant_ve_domain import domain_ve_varyant_analiz
 from rapor.html_rapor import html_rapor_olustur, filogenetik_rapor_olustur
 
 CIKTI_KLASORU = os.path.join(PROJE_KOKU, "ciktilar")
@@ -267,6 +268,15 @@ def sanal_agaroz_jel_simule_et(
     """NCBI CDS/mRNA dizisi uzerinde sanal restriksiyon kesimi yapar; 1 kb DNA ladderli agaroz jel ve kesim haritasi PNG uretir."""
     with contextlib.redirect_stdout(sys.stderr):
         return sanal_jel_ve_harita_olustur(cds_kodu, enzimler, vektor_bp, CIKTI_KLASORU)
+
+
+
+
+@mcp.tool()
+def domain_ve_varyant_analiz_et(hedef: str, mutasyon: str = "") -> dict:
+    """UniProt/InterPro fonksiyonel protein domainlerini ve NCBI ClinVar klinik varyantlarini canli analiz edip domain haritasi PNG uretir."""
+    with contextlib.redirect_stdout(sys.stderr):
+        return domain_ve_varyant_analiz(hedef, mutasyon, CIKTI_KLASORU)
 
 
 if __name__ == "__main__":
